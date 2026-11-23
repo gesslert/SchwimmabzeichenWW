@@ -21,7 +21,9 @@ function loadPdfLib() {
   });
 }
 
-async function buildOriginalPdf(ex, b) {
+// Bei mehr Teilnehmern als Zeilen im Vordruck entstehen mehrere eigenständige Listen
+// (je ein vollständiger, unveränderter Vordruck inkl. Signaturfeld/Dienstsiegel).
+async function buildOriginalPdfs(ex, b) {
   await loadPdfLib();
   const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
   const L = FORM_LAYOUT[b.id];
@@ -29,30 +31,26 @@ async function buildOriginalPdf(ex, b) {
   if (!res.ok) throw new Error('Vordruck nicht gefunden.');
   const tplBytes = await res.arrayBuffer();
 
+  const perList = L.rows.length;
   const chunks = [];
-  for (let i = 0; i < ex.candidates.length; i += 15) chunks.push(ex.candidates.slice(i, i + 15));
+  for (let i = 0; i < ex.candidates.length; i += perList) chunks.push(ex.candidates.slice(i, i + perList));
   if (!chunks.length) chunks.push([]);
-  const single = chunks.length === 1;
 
-  const out = single ? null : await PDFDocument.create();
-  let result = null;
-
+  const blobs = [];
   for (const chunk of chunks) {
     const doc = await PDFDocument.load(tplBytes, { ignoreEncryption: true });
-    removeFields(doc, single);
+    removeFields(doc, true);
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const bold = await doc.embedFont(StandardFonts.HelveticaBold);
     const page = doc.getPage(0);
     const pen = makePen(page, font, rgb(0.05, 0.1, 0.45), degrees);
     if (b.family === 'dsa') fillDsa(pen, L, ex, b, chunk, bold);
     else fillDrsa(pen, L, ex, b, chunk);
-    if (single) { result = doc; break; }
-    const [copied] = await out.copyPages(doc, [0]);
-    out.addPage(copied);
+    // Erhaltene Signatur-/Siegelfelder nicht neu zeichnen (pdf-lib kann deren Darstellung nicht erzeugen)
+    const bytes = await doc.save({ updateFieldAppearances: false });
+    blobs.push(new Blob([bytes], { type: 'application/pdf' }));
   }
-  // Erhaltene Signatur-/Siegelfelder nicht neu zeichnen (pdf-lib kann deren Darstellung nicht erzeugen)
-  const bytes = await (single ? result : out).save({ updateFieldAppearances: false });
-  return new Blob([bytes], { type: 'application/pdf' });
+  return blobs;
 }
 
 function removeFields(doc, keepSignature) {
@@ -165,25 +163,30 @@ function fillDrsa(pen, L, ex, b, chunk) {
   if (h.note && notes.length) pen.vtext([...new Set(notes)].join(', '), h.note[0], h.note[2], h.note[1], h.note[3]);
 }
 
-function pdfFileName(ex, b) {
-  return `Pruefungsliste_${b.name.replace(/[^\wäöüÄÖÜß]+/g, '_')}_${ex.von || today()}.pdf`;
+function pdfFileName(ex, b, idx, total) {
+  const part = total > 1 ? `_Liste_${idx + 1}_von_${total}` : '';
+  return `Pruefungsliste_${b.name.replace(/[^\wäöüÄÖÜß]+/g, '_')}_${ex.von || today()}${part}.pdf`;
 }
 
 async function exportPdf(ex, b, share) {
-  const blob = await buildOriginalPdf(ex, b);
-  const name = pdfFileName(ex, b);
+  const blobs = await buildOriginalPdfs(ex, b);
+  const files = blobs.map((blob, i) => new File([blob], pdfFileName(ex, b, i, blobs.length), { type: 'application/pdf' }));
   if (share) {
-    const file = new File([blob], name, { type: 'application/pdf' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: name }); return; }
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files, title: files.length > 1 ? `${b.name}: ${files.length} Listen` : files[0].name }); return; }
       catch (e) { if (e.name === 'AbortError') return; }
     }
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  for (let i = 0; i < files.length; i++) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(files[i]);
+    a.download = files[i].name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    // Browser blockieren sonst teils mehrere Downloads direkt hintereinander
+    if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
+  }
+  if (files.length > 1) toast(`${files.length} Listen erstellt (je ${FORM_LAYOUT[b.id].rows.length} Teilnehmer).`);
 }

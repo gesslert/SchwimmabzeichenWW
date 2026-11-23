@@ -32,7 +32,7 @@ Die Prüfungsinhalte stehen in [app/js/badges.js](app/js/badges.js) – bei neue
 - Prüflinge einzeln oder als Liste einfügen, Geburtsdatum mit Mindestalter-Warnung
 - Abhaken **pro Prüfling** oder **pro Disziplin** (alle Prüflinge nacheinander) – mit Datum und Prüfername
 - Stoppuhr mit gemeinsamem Start und „Ziel“-Taste pro Prüfling; Zeit ≤ Vorgabe wird automatisch abgehakt
-- PDF-Export auf den **Original-Vordrucken** (15 Prüflinge pro Blatt, weitere Blätter automatisch), herunterladen oder teilen
+- PDF-Export auf den **Original-Vordrucken** (15 Prüflinge pro Liste; bei mehr Prüflingen werden automatisch mehrere eigenständige Listen als separate PDFs erstellt), herunterladen oder teilen
 - Daten bleiben nur auf dem Gerät; Sicherung/Übertragung per JSON-Export/-Import
 
 ## Lokal testen (PC)
