@@ -1,0 +1,16 @@
+# Lokale Claude-Einstellungen
+.claude/settings.local.json
+
+# Betriebssystem
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editoren
+.vscode/
+.idea/
+*.swp
+
+# Logs / Temp
+*.log
+*.tmp
