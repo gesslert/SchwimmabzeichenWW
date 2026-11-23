@@ -70,7 +70,7 @@ main { max-width: 820px; margin: 0 auto; padding: 16px 16px 96px; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 48px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--card); cursor: pointer; text-decoration: none; font-weight: 600;
+  background: var(--card); color: inherit; cursor: pointer; text-decoration: none; font-weight: 600;
 }
 .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
 .btn.blue { background: #0b6fb3; border-color: #0b6fb3; color: #fff; }

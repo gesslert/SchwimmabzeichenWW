@@ -1,6 +1,6 @@
 // Offline-Cache: App-Shell, Original-Vordrucke und PDF-Bibliothek werden beim Installieren vorgeladen.
 // Bei neuen Dateien in ASSETS die VERSION erhöhen.
-const VERSION = 'abnahme-v6';
+const VERSION = 'abnahme-v8';
 const PDF_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
 const ASSETS = [
   './',

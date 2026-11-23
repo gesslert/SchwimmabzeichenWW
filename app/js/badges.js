@@ -188,6 +188,7 @@ const BADGES = [
     short: 'Schnorchel',
     color: '#1f8fc9',
     title: 'DRK-Schnorchelabzeichen',
+    minAge: 8,
     portrait: true,
     disciplines: [
       { id: '1', label: '200 m Flossenschwimmen',

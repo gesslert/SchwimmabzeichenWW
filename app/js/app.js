@@ -169,8 +169,9 @@ function render() {
   const ex = p[0] === 'exam' ? getExam(p[1]) : null;
   const b = ex ? badgeById(ex.badgeId) : null;
 
-  if (p[0] === 'new') view = viewExamForm(null);
+  if (p[0] === 'new') view = viewExamForm(null, badgeById(p[1]) ? p[1] : null);
   else if (p[0] === 'settings') view = viewSettings();
+  else if (p[0] === 'info') view = badgeById(p[1]) ? viewBadgeInfo(badgeById(p[1])) : viewBadgeCatalog();
   else if (ex && b) {
     if (p[2] === 'edit') view = viewExamForm(ex);
     else if (p[2] === 'add') view = viewAddCandidates(ex);
@@ -216,13 +217,58 @@ function viewHome() {
         <span class="chev">›</span></a>`;
     }).join('')}</div>`;
   }
+  html += `<a class="btn block" style="margin-top:12px" href="#/info">📋 Abzeichen &amp; Anforderungen ansehen</a>`;
   html += `<a class="btn primary fab" href="#/new">+ Neue Prüfung</a>`;
   return { title: 'Abzeichen-Abnahme', html };
 }
 
-function viewExamForm(ex) {
+/* ---------- Nachschlagen: Abzeichen & Anforderungen (ohne Prüfung) ---------- */
+function badgeReqSummary(b) {
+  const parts = [`${b.disciplines.length} Disziplinen`];
+  parts.push(b.minAge ? `ab ${b.minAge} Jahren` : 'kein Mindestalter');
+  return parts.join(' · ');
+}
+
+function viewBadgeCatalog() {
+  const html = `<p class="small muted" style="margin:0 4px 8px">Disziplinen und Voraussetzungen der Abzeichen – zum Nachschlagen, ohne eine Prüfung anzulegen.</p>
+    <div class="list">${BADGES.map((b) => `<a class="item" href="#/info/${b.id}">
+      <img class="badge-img" src="${b.img}" alt="">
+      <div class="grow"><div class="title">${esc(b.name)}</div>
+        <div class="sub">${esc(badgeReqSummary(b))}</div></div>
+      <span class="chev">›</span></a>`).join('')}</div>`;
+  return { title: 'Abzeichen & Anforderungen', back: '#/', html };
+}
+
+function viewBadgeInfo(b) {
+  const timed = b.disciplines.filter((d) => d.limit).length;
+  let html = `<div class="card">
+    <div class="row"><img class="badge-img lg" src="${b.img}" alt="">
+      <div class="grow"><b>${esc(b.name)}</b>
+        <div class="small muted">${esc(b.title)}</div></div></div>
+    <div class="row wrap" style="margin-top:12px">
+      <span class="pill ${b.minAge ? 'bad' : ''}">${b.minAge ? `Mindestalter ${b.minAge} Jahre` : 'Kein Mindestalter'}</span>
+      <span class="pill">${b.disciplines.length} Disziplinen</span>
+      ${timed ? `<span class="pill">⏱ ${timed} mit Zeitvorgabe</span>` : ''}
+    </div>
+    <p class="small muted" style="margin-bottom:0">Für das Abzeichen müssen alle Disziplinen${b.groups ? ' des jeweiligen Teilabzeichens' : ''} erfüllt werden.</p>
+  </div>`;
+
+  const groups = b.groups ? Object.keys(b.groups) : [null];
+  groups.forEach((g) => {
+    if (g) html += `<div class="section-title">${esc(b.groups[g])}</div>`;
+    html += `<div class="list">${discsOf(b, g).map((d) => `<div class="item" style="cursor:default;align-items:flex-start">
+        <span class="muted small" style="width:20px;padding-top:2px">${b.disciplines.indexOf(d) + 1}</span>
+        <div class="grow"><div class="title">${esc(d.label)}</div>
+          <div class="sub">${esc(d.text)}</div>
+          ${d.limit ? `<div style="margin-top:6px"><span class="pill">⏱ max. ${fmtTime(d.limit, false)} min</span></div>` : ''}</div></div>`).join('')}</div>`;
+  });
+  html += `<a class="btn primary block" style="margin-top:16px" href="#/new/${b.id}">Prüfung für dieses Abzeichen anlegen</a>`;
+  return { title: b.name, back: '#/info', html };
+}
+
+function viewExamForm(ex, presetBadge) {
   const isNew = !ex;
-  const e = ex || { badgeId: BADGES[0].id, ort: '', von: today(), bis: '', nr: '',
+  const e = ex || { badgeId: presetBadge || BADGES[0].id, ort: '', von: today(), bis: '', nr: '',
     leiter: db.settings.examiner || '', leiterLic: db.settings.license || '' };
   const locked = ex && ex.candidates.some((c) => Object.keys(c.results).length);
   let html = `<div class="card">
@@ -248,7 +294,7 @@ function viewExamForm(ex) {
     <button class="btn primary block" data-act="saveExam" data-exam="${ex ? ex.id : ''}">${isNew ? 'Prüfung anlegen' : 'Speichern'}</button>
   </div>`;
   if (!isNew) html += `<button class="btn danger block" data-act="deleteExam" data-exam="${ex.id}">Prüfung löschen</button>`;
-  return { title: isNew ? 'Neue Prüfung' : 'Prüfung bearbeiten', back: isNew ? '#/' : `#/exam/${ex.id}`, html };
+  return { title: isNew ? 'Neue Prüfung' : 'Prüfung bearbeiten', back: isNew ? (presetBadge ? `#/info/${presetBadge}` : '#/') : `#/exam/${ex.id}`, html };
 }
 
 function viewExam(ex, b) {
