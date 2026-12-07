@@ -51,3 +51,27 @@ Anschließend die Adresse in Chrome auf Android öffnen → Menü ⋮ → „App
 
 Nach Änderungen an Dateien holen sich installierte Apps die neue Version automatisch, sobald sie online geöffnet werden.
 Wer neue Dateien hinzufügt, trägt sie in `ASSETS` in [app/sw.js](app/sw.js) ein und erhöht `VERSION`.
+
+## Android-App (APK)
+
+Alternativ zur Installation über den Browser gibt es eine eigenständige APK, die komplett offline läuft
+(alle Dateien inkl. pdf-lib stecken in der APK). Fertige Datei: `dist/Abzeichen-Abnahme-<version>.apk`.
+
+**Installieren:** APK aufs Handy kopieren (USB, Mail, Cloud), antippen und „Installation aus unbekannten Quellen“
+für die verwendete App (z.B. Dateien/Chrome) erlauben.
+
+In der App landen PDF-Downloads und Sicherungen im Ordner **Downloads**; „Teilen“ öffnet den Android-Teilen-Dialog.
+Die Daten der Android-App sind getrennt von einer im Browser installierten Version – bei Bedarf per JSON-Export/-Import übertragen.
+
+**Neu bauen** (Git Bash; benötigt JDK 17, Android build-tools 34 und `android.jar` der Plattform 34 – kein Gradle/Android Studio):
+
+```bash
+JAVA_HOME=/pfad/jdk-17 BUILD_TOOLS=/pfad/build-tools/34.0.0 ANDROID_JAR=/pfad/platforms/android-34/android.jar \
+VERSION_CODE=2 VERSION_NAME=1.1 bash android/build.sh
+```
+
+- Bei jedem Update `VERSION_CODE` erhöhen, sonst lässt sich die neue APK nicht über die alte installieren.
+- Der Signaturschlüssel liegt in `android/keystore/` (nicht im Git!). **Sicher aufbewahren** – ohne ihn
+  können installierte Apps nicht mehr aktualisiert werden (nur Deinstallieren + Neuinstallieren, dabei gehen die Daten verloren).
+- Aufbau: [android/src](android/src) (WebView-Hülle, lädt `app/` aus den Assets), [android/shim.js](android/shim.js)
+  (leitet Download/Teilen der Web-App an Android weiter).
