@@ -33,7 +33,11 @@ Die Prüfungsinhalte stehen in [app/js/badges.js](app/js/badges.js) – bei neue
 - Abhaken **pro Prüfling** oder **pro Disziplin** (alle Prüflinge nacheinander) – mit Datum und Prüfername
 - Stoppuhr mit gemeinsamem Start und „Ziel“-Taste pro Prüfling; Zeit ≤ Vorgabe wird automatisch abgehakt
 - PDF-Export auf den **Original-Vordrucken** (15 Prüflinge pro Liste; bei mehr Prüflingen werden automatisch mehrere eigenständige Listen als separate PDFs erstellt), herunterladen oder teilen
-- Daten bleiben nur auf dem Gerät; Sicherung/Übertragung per JSON-Export/-Import
+- **Mehrere Prüfer:innen gleichzeitig:** Prüfung per „📤 Senden“ (Messenger, Mail …) an die anderen schicken,
+  jede:r hakt auf dem eigenen Handy ab und schickt zurück; „📥 Einspielen“ führt die Ergebnisse zusammen.
+  Pro Prüfling und Disziplin gilt die neueste Änderung (Zeitstempel `at`), entfernte Prüflinge werden in `removed` gemerkt.
+  Kein Server, kein Konto, offline nutzbar – die Daten verlassen die Handys nur über den gewählten Versandweg.
+- Daten bleiben nur auf dem Gerät; Sicherung/Übertragung per JSON-Export/-Import (vorhandene Prüfungen werden dabei zusammengeführt)
 
 ## Lokal testen (PC)
 

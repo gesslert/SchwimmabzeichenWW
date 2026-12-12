@@ -138,20 +138,31 @@ function examinerLabel(r) {
   return [r.by, r.lic ? `LS ${r.lic}` : ''].filter(Boolean).join(' ');
 }
 
-/* ---------- Ergebnisse setzen ---------- */
+/* ---------- Ergebnisse setzen ----------
+   Jedes Ergebnis trägt in "at" den Zeitpunkt der letzten Änderung. Beim Zusammenführen
+   der Daten mehrerer Prüfer gewinnt pro Prüfling und Disziplin die neueste Änderung.
+   Ein zurückgenommenes Ergebnis bleibt deshalb als leerer Eintrag { at } stehen. */
+const hasResult = (r) => !!(r && (r.ok || r.time != null || r.note));
+const hasAnyResult = (c) => Object.values(c.results).some(hasResult);
+function tidyResult(c, d) {
+  const r = c.results[d.id];
+  if (r && !hasResult(r)) c.results[d.id] = { at: r.at || Date.now() };
+}
 function setOk(c, d, ok) {
   const r = c.results[d.id] || {};
   if (ok) { r.ok = true; r.date = today(); r.by = db.settings.examiner || ''; r.lic = db.settings.license || ''; }
   else { r.ok = false; delete r.date; delete r.by; delete r.lic; }
-  if (!r.ok && r.time == null && !r.note) delete c.results[d.id];
-  else c.results[d.id] = r;
+  r.at = Date.now();
+  c.results[d.id] = r;
+  tidyResult(c, d);
 }
 function setTime(c, d, sec) {
   const r = c.results[d.id] || {};
   if (sec == null) {
     delete r.time;
+    r.at = Date.now();
     c.results[d.id] = r;
-    if (!r.ok && !r.note) delete c.results[d.id];
+    tidyResult(c, d);
     return;
   }
   r.time = sec;
@@ -218,6 +229,7 @@ function viewHome() {
     }).join('')}</div>`;
   }
   html += `<a class="btn block" style="margin-top:12px" href="#/info">📋 Abzeichen &amp; Anforderungen ansehen</a>`;
+  html += `<div style="margin-top:10px">${importButton('📥 Prüfung von anderem Prüfer einspielen')}</div>`;
   html += `<a class="btn primary fab" href="#/new">+ Neue Prüfung</a>`;
   return { title: 'Abzeichen-Abnahme', html };
 }
@@ -270,7 +282,7 @@ function viewExamForm(ex, presetBadge) {
   const isNew = !ex;
   const e = ex || { badgeId: presetBadge || BADGES[0].id, ort: '', von: today(), bis: '', nr: '',
     leiter: db.settings.examiner || '', leiterLic: db.settings.license || '' };
-  const locked = ex && ex.candidates.some((c) => Object.keys(c.results).length);
+  const locked = ex && ex.candidates.some(hasAnyResult);
   let html = `<div class="card">
     <div class="field"><span class="small muted">Abzeichen</span>
       <input type="hidden" id="f_badge" value="${esc(e.badgeId)}" ${locked ? 'disabled' : ''}>
@@ -346,6 +358,18 @@ function viewExam(ex, b) {
         <span class="pill ${n && ok === n ? 'ok' : ''}">${ok}/${n}</span><span class="chev">›</span></a>`;
     }).join('')}</div>`;
   }
+
+  const others = [...new Set(ex.candidates.flatMap((c) => Object.values(c.results))
+    .filter((r) => r.ok && r.by && r.by !== db.settings.examiner).map((r) => r.by))];
+  html += `<div class="section-title">Mehrere Prüfer:innen</div>
+  <div class="card">
+    <p class="small muted" style="margin-top:0">Prüfung an die anderen Prüfer:innen schicken (Messenger, Mail …). Jede:r hakt auf dem eigenen Handy ab und schickt sie zurück. Beim Einspielen werden die Ergebnisse zusammengeführt – pro Prüfling und Disziplin gilt die neueste Änderung. Funktioniert ohne Internet im Bad; nur zum Verschicken braucht es kurz Netz.</p>
+    ${others.length ? `<p class="small" style="margin-top:0">Ergebnisse auch von: ${esc(others.join(', '))}</p>` : ''}
+    <div class="grid2">
+      <button class="btn" data-act="shareExam" data-exam="${ex.id}">📤 Senden</button>
+      ${importButton('📥 Einspielen', 'btn')}
+    </div>
+  </div>`;
   return { title: b.name, back: '#/', html };
 }
 
@@ -504,8 +528,7 @@ function viewSettings() {
   <div class="card">
     <p class="small muted" style="margin-top:0">Alle Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig oder übertrage sie so auf ein anderes Gerät.</p>
     <button class="btn block" data-act="exportData">Sicherung herunterladen (.json)</button>
-    <label class="btn block" style="margin-top:10px">Sicherung einspielen
-      <input type="file" accept=".json,application/json" data-change="importData" hidden></label>
+    <div style="margin-top:10px">${importButton('Sicherung einspielen')}</div>
   </div>
   <div class="section-title">Als App installieren</div>
   <div class="card small">In Chrome auf Android: Menü <b>⋮</b> → <b>„App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b>. Danach funktioniert die App auch ohne Internet im Schwimmbad.</div>`;
@@ -680,7 +703,7 @@ const ACTIONS = {
     let ex = d.exam ? getExam(d.exam) : null;
     if (!ex) { ex = { id: uid(), created: Date.now(), candidates: [] }; db.exams.push(ex); }
     if (!document.getElementById('f_badge').disabled) ex.badgeId = val('f_badge');
-    Object.assign(ex, { ort: val('f_ort'), von: val('f_von'), bis: val('f_bis'), nr: val('f_nr'), leiter: val('f_leiter'), leiterLic: val('f_leiterLic') });
+    Object.assign(ex, { ort: val('f_ort'), von: val('f_von'), bis: val('f_bis'), nr: val('f_nr'), leiter: val('f_leiter'), leiterLic: val('f_leiterLic'), at: Date.now() });
     saveDb();
     examTab = 'c';
     location.hash = `#/exam/${ex.id}`;
@@ -732,6 +755,8 @@ const ACTIONS = {
     const c = getCand(ex, d.cand);
     if (!await ask(`${fullName(c)} aus dieser Prüfung entfernen?`, 'Entfernen', true)) return;
     ex.candidates = ex.candidates.filter((x) => x !== c);
+    // merken, damit der Prüfling beim Zusammenführen nicht vom Gerät eines anderen Prüfers zurückkommt
+    ex.removed = Object.assign(ex.removed || {}, { [c.id]: Date.now() });
     saveDb();
     location.hash = `#/exam/${ex.id}`;
   },
@@ -803,6 +828,12 @@ const ACTIONS = {
     }
   },
 
+  async shareExam(d) {
+    const ex = getExam(d.exam);
+    if (!db.settings.examiner) toast('Tipp: Prüfernamen in den Einstellungen eintragen.');
+    await shareExam(ex, badgeById(ex.badgeId));
+  },
+
   exportData() {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -816,7 +847,7 @@ const ACTIONS = {
 };
 
 function newCand(name, vorname, birth) {
-  return { id: uid(), name, vorname, birth: birth || '', cardReceived: '', cardSubmitted: '', results: {} };
+  return { id: uid(), name, vorname, birth: birth || '', cardReceived: '', cardSubmitted: '', results: {}, at: Date.now() };
 }
 
 const CHANGES = {
@@ -825,6 +856,7 @@ const CHANGES = {
   cand(d, el) {
     const c = getCand(getExam(d.exam), d.cand);
     c[d.field] = el.value.trim();
+    c.at = Date.now();
     saveDb();
     if (d.field === 'birth' || d.field === 'name' || d.field === 'vorname') render();
   },
@@ -842,8 +874,9 @@ const CHANGES = {
     const c = getCand(ex, d.cand), disc = getDisc(b, d.disc);
     const r = c.results[disc.id] || {};
     r.note = el.value.trim();
+    r.at = Date.now();
     c.results[disc.id] = r;
-    if (!r.ok && !r.note && r.time == null) delete c.results[disc.id];
+    tidyResult(c, disc);
     saveDb();
   },
   importData(d, el) {
@@ -851,21 +884,107 @@ const CHANGES = {
     if (!file) return;
     el.value = '';
     file.text().then(async (txt) => {
-      const data = JSON.parse(txt);
-      if (!data || !Array.isArray(data.exams)) throw new Error('format');
-      if (!await ask(`${data.exams.length} Prüfung(en) einspielen? Prüfungen mit gleicher ID werden überschrieben.`, 'Einspielen')) return;
-      data.exams.forEach((ex) => {
-        const i = db.exams.findIndex((e) => e.id === ex.id);
-        if (i >= 0) db.exams[i] = ex; else db.exams.push(ex);
+      let data;
+      try { data = JSON.parse(txt); } catch (e) { data = null; }
+      const shared = data && data.kind === EXAM_FILE_KIND && data.exam;
+      if (!shared && !(data && Array.isArray(data.exams))) { toast('Datei konnte nicht gelesen werden.'); return; }
+      const exams = (shared ? [data.exam] : data.exams).filter((ex) => ex && ex.id && Array.isArray(ex.candidates));
+      if (!exams.length) { toast('Die Datei enthält keine Prüfung.'); return; }
+
+      if (shared) {
+        const known = getExam(data.exam.id);
+        const b = badgeById(data.exam.badgeId);
+        const what = `${b ? b.name : 'Prüfung'}${data.exam.ort ? ' · ' + data.exam.ort : ''}${data.from ? ` von ${data.from}` : ''}`;
+        if (!await ask(known ? `Ergebnisse aus „${what}“ mit deiner Prüfung zusammenführen?`
+          : `Neue Prüfung „${what}“ übernehmen?`, known ? 'Zusammenführen' : 'Übernehmen')) return;
+      } else if (!await ask(`${exams.length} Prüfung(en) einspielen? Vorhandene Prüfungen werden zusammengeführt – pro Disziplin gilt die neueste Änderung.`, 'Einspielen')) return;
+
+      const sum = { added: 0, merged: 0, results: 0, cands: 0 };
+      exams.forEach((ex) => {
+        const local = getExam(ex.id);
+        if (!local) { db.exams.push(ex); sum.added++; return; }
+        const r = mergeExam(local, ex);
+        sum.merged++; sum.results += r.results; sum.cands += r.cands;
       });
-      if (!db.settings.examiner && data.settings) db.settings.examiner = data.settings.examiner || '';
-      if (!db.settings.license && data.settings) db.settings.license = data.settings.license || '';
+      if (!shared && data.settings) {
+        if (!db.settings.examiner) db.settings.examiner = data.settings.examiner || '';
+        if (!db.settings.license) db.settings.license = data.settings.license || '';
+      }
       saveDb();
-      toast('Sicherung eingespielt');
-      location.hash = '#/';
+      const msg = [];
+      if (sum.added) msg.push(`${sum.added} Prüfung(en) übernommen`);
+      if (sum.merged) msg.push(`${sum.results} Ergebnis(se) und ${sum.cands} Prüfling(e) aktualisiert`);
+      toast(msg.join(', ') || 'Nichts Neues gefunden');
+      location.hash = shared ? `#/exam/${exams[0].id}` : '#/';
+      render();
     }).catch(() => toast('Datei konnte nicht gelesen werden.'));
   },
 };
+
+/* ======================================================================
+   Mehrere Prüfer: Prüfung teilen und Ergebnisse zusammenführen
+   ====================================================================== */
+const EXAM_FILE_KIND = 'ww-abnahme-pruefung';
+
+// Führt eine empfangene Fassung derselben Prüfung in die eigene ein.
+// Pro Prüfling und Disziplin gewinnt die jüngere Änderung (Feld "at").
+function mergeExam(local, inc) {
+  const n = { results: 0, cands: 0 };
+  if ((inc.at || 0) > (local.at || 0)) {
+    ['ort', 'von', 'bis', 'nr', 'leiter', 'leiterLic', 'at'].forEach((k) => { if (k in inc) local[k] = inc[k]; });
+  }
+  const removed = Object.assign({}, local.removed || {});
+  Object.entries(inc.removed || {}).forEach(([id, t]) => { removed[id] = Math.max(removed[id] || 0, t); });
+  if (Object.keys(removed).length) local.removed = removed;
+
+  (inc.candidates || []).forEach((ic) => {
+    if (removed[ic.id]) return;
+    const lc = getCand(local, ic.id);
+    if (!lc) { local.candidates.push(JSON.parse(JSON.stringify(ic))); n.cands++; return; }
+    if ((ic.at || 0) > (lc.at || 0)) {
+      ['name', 'vorname', 'birth', 'cardReceived', 'cardSubmitted', 'at'].forEach((k) => { if (k in ic) lc[k] = ic[k]; });
+      n.cands++;
+    }
+    Object.entries(ic.results || {}).forEach(([discId, ir]) => {
+      const lr = lc.results[discId];
+      if (!lr ? hasResult(ir) : (ir.at || 0) > (lr.at || 0)) {
+        lc.results[discId] = Object.assign({}, ir);
+        n.results++;
+      }
+    });
+  });
+  const before = local.candidates.length;
+  local.candidates = local.candidates.filter((c) => !removed[c.id]);
+  n.cands += before - local.candidates.length;
+  return n;
+}
+
+async function shareExam(ex, b) {
+  const payload = { kind: EXAM_FILE_KIND, v: 1, from: db.settings.examiner || '', sent: Date.now(), exam: ex };
+  const json = JSON.stringify(payload);
+  const base = `Pruefung_${b.name.replace(/[^\wäöüÄÖÜß]+/g, '_')}_${ex.von || today()}`;
+  // Chrome auf Android teilt keine .json-Dateien – dann als Textdatei (Inhalt bleibt gleich)
+  const candidates = [new File([json], `${base}.json`, { type: 'application/json' }),
+    new File([json], `${base}.txt`, { type: 'text/plain' })];
+  if (navigator.share && navigator.canShare) {
+    const file = candidates.find((f) => navigator.canShare({ files: [f] }));
+    if (file) {
+      try { await navigator.share({ files: [file], title: `${b.name} – Prüfung` }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(candidates[0]);
+  a.download = candidates[0].name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Datei gespeichert – jetzt an die anderen Prüfer schicken.');
+}
+
+const importButton = (label, cls = 'btn block') => `<label class="${cls}">${label}
+  <input type="file" accept=".json,.txt,application/json,text/plain" data-change="importData" hidden></label>`;
 
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
