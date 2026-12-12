@@ -49,6 +49,11 @@ Für Installation und Offline-Betrieb muss die App über **HTTPS** erreichbar se
 auf einen beliebigen statischen Webspace legen, z.B. GitHub Pages, Netlify oder den Webspace der Ortsgruppe.
 Anschließend die Adresse in Chrome auf Android öffnen → Menü ⋮ → „App installieren“.
 
+**GitHub Pages:** Der Workflow [.github/workflows/pages.yml](.github/workflows/pages.yml) veröffentlicht `app/`
+bei jedem Push auf `main`. Einmalig im Repo unter Settings → Pages → Source „GitHub Actions“ wählen.
+Hinweis: `app/_headers` gilt nur für Netlify; GitHub Pages ignoriert die Datei (Schutz vor Suchmaschinen
+dort nur über `robots.txt` und das `noindex`-Meta-Tag).
+
 Nach Änderungen an Dateien holen sich installierte Apps die neue Version automatisch, sobald sie online geöffnet werden.
 Wer neue Dateien hinzufügt, trägt sie in `ASSETS` in [app/sw.js](app/sw.js) ein und erhöht `VERSION`.
 
