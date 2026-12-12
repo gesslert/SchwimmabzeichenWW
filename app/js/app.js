@@ -182,7 +182,7 @@ function render() {
 
   if (p[0] === 'new') view = viewExamForm(null, badgeById(p[1]) ? p[1] : null);
   else if (p[0] === 'settings') view = viewSettings();
-  else if (p[0] === 'info') view = badgeById(p[1]) ? viewBadgeInfo(badgeById(p[1])) : viewBadgeCatalog();
+  else if (p[0] === 'info') view = badgeById(p[1]) ? viewBadgeInfo(badgeById(p[1])) : viewHome('badges');
   else if (ex && b) {
     if (p[2] === 'edit') view = viewExamForm(ex);
     else if (p[2] === 'add') view = viewAddCandidates(ex);
@@ -190,7 +190,7 @@ function render() {
     else if (p[2] === 'c' && getCand(ex, p[3])) view = viewCandidate(ex, b, getCand(ex, p[3]));
     else if (p[2] === 'd' && getDisc(b, p[3])) view = viewDiscipline(ex, b, getDisc(b, p[3]));
     else view = viewExam(ex, b);
-  } else view = viewHome();
+  } else view = viewHome('exams');
 
   $title.textContent = view.title;
   document.title = view.title === 'Abzeichen-Abnahme' ? 'Abzeichen-Abnahme' : `${view.title} – Abnahme`;
@@ -205,7 +205,7 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 /* ======================================================================
    Ansichten
    ====================================================================== */
-function viewHome() {
+function viewHome(tab) {
   const exams = db.exams.filter((e) => badgeById(e.badgeId))
     .sort((a, b) => (b.von || '').localeCompare(a.von || '') || b.created - a.created);
   let html = '';
@@ -214,8 +214,18 @@ function viewHome() {
       <p class="small muted">Trage zuerst deinen Namen als Prüfer:in ein – er wird bei jeder abgehakten Disziplin gespeichert und in die Liste übernommen.</p>
       <a class="btn blue" href="#/settings">Prüfernamen eintragen</a></div>`;
   }
+  html += `<div class="tabs">
+    <button class="${tab === 'exams' ? 'active' : ''}" data-act="homeTab" data-to="#/">Prüfungen (${exams.length})</button>
+    <button class="${tab === 'badges' ? 'active' : ''}" data-act="homeTab" data-to="#/info">Abzeichen (${BADGES.length})</button>
+  </div>`;
+  html += tab === 'badges' ? homeBadges() : homeExams(exams);
+  return { title: 'Abzeichen-Abnahme', html };
+}
+
+function homeExams(exams) {
+  let html = '';
   if (!exams.length) {
-    html += `<div class="empty">Noch keine Prüfungen angelegt.<br>Tippe unten auf „Neue Prüfung“.</div>`;
+    html += `<div class="empty">Noch keine Prüfungen angelegt.<br>Wähle im Tab <a href="#/info" data-act="homeTab" data-to="#/info">„Abzeichen“</a> ein Abzeichen und tippe auf „+ Prüfung“.</div>`;
   } else {
     html += `<div class="list">${exams.map((ex) => {
       const b = badgeById(ex.badgeId);
@@ -228,27 +238,25 @@ function viewHome() {
         <span class="chev">›</span></a>`;
     }).join('')}</div>`;
   }
-  html += `<a class="btn block" style="margin-top:12px" href="#/info">📋 Abzeichen &amp; Anforderungen ansehen</a>`;
-  html += `<div style="margin-top:10px">${importButton('📥 Prüfung von anderem Prüfer einspielen')}</div>`;
-  html += `<a class="btn primary fab" href="#/new">+ Neue Prüfung</a>`;
-  return { title: 'Abzeichen-Abnahme', html };
+  html += `<div style="margin-top:12px">${importButton('📥 Prüfung von anderem Prüfer einspielen')}</div>`;
+  return html;
 }
 
-/* ---------- Nachschlagen: Abzeichen & Anforderungen (ohne Prüfung) ---------- */
+/* ---------- Abzeichen: nachschlagen und Prüfung starten ---------- */
 function badgeReqSummary(b) {
   const parts = [`${b.disciplines.length} Disziplinen`];
   parts.push(b.minAge ? `ab ${b.minAge} Jahren` : 'kein Mindestalter');
   return parts.join(' · ');
 }
 
-function viewBadgeCatalog() {
-  const html = `<p class="small muted" style="margin:0 4px 8px">Disziplinen und Voraussetzungen der Abzeichen – zum Nachschlagen, ohne eine Prüfung anzulegen.</p>
-    <div class="list">${BADGES.map((b) => `<a class="item" href="#/info/${b.id}">
-      <img class="badge-img" src="${b.img}" alt="">
-      <div class="grow"><div class="title">${esc(b.name)}</div>
-        <div class="sub">${esc(badgeReqSummary(b))}</div></div>
-      <span class="chev">›</span></a>`).join('')}</div>`;
-  return { title: 'Abzeichen & Anforderungen', back: '#/', html };
+function homeBadges() {
+  return `<p class="small muted" style="margin:0 4px 8px">Antippen zeigt Disziplinen und Voraussetzungen, „+ Prüfung“ legt direkt eine neue Prüfung an.</p>
+    <div class="list">${BADGES.map((b) => `<div class="item split">
+      <a class="row grow item-link" href="#/info/${b.id}">
+        <img class="badge-img" src="${b.img}" alt="">
+        <div class="grow"><div class="title">${esc(b.name)}</div>
+          <div class="sub">${esc(badgeReqSummary(b))}</div></div></a>
+      <a class="btn primary sm" href="#/new/${b.id}" aria-label="Neue Prüfung: ${esc(b.name)}">+ Prüfung</a></div>`).join('')}</div>`;
 }
 
 function viewBadgeInfo(b) {
@@ -306,7 +314,7 @@ function viewExamForm(ex, presetBadge) {
     <button class="btn primary block" data-act="saveExam" data-exam="${ex ? ex.id : ''}">${isNew ? 'Prüfung anlegen' : 'Speichern'}</button>
   </div>`;
   if (!isNew) html += `<button class="btn danger block" data-act="deleteExam" data-exam="${ex.id}">Prüfung löschen</button>`;
-  return { title: isNew ? 'Neue Prüfung' : 'Prüfung bearbeiten', back: isNew ? (presetBadge ? `#/info/${presetBadge}` : '#/') : `#/exam/${ex.id}`, html };
+  return { title: isNew ? 'Neue Prüfung' : 'Prüfung bearbeiten', back: isNew ? (presetBadge ? `#/info/${presetBadge}` : '#/info') : `#/exam/${ex.id}`, html };
 }
 
 function viewExam(ex, b) {
@@ -716,6 +724,7 @@ const ACTIONS = {
     location.hash = '#/';
   },
   tab(d) { examTab = d.tab; render(); },
+  homeTab(d) { location.replace(d.to); },
   theme(d) {
     try { if (d.mode === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, d.mode); } catch (e) { /* nur für diese Sitzung */ }
     applyTheme(d.mode);

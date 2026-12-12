@@ -222,3 +222,8 @@ textarea { min-height: 120px; }
 @page { size: A4 landscape; margin: 7mm 8mm; }
 @page portrait { size: A4 portrait; margin: 10mm; }
 .sheet.portrait { page: portrait; }
+
+/* ---------- Startseite: Abzeichen-Liste mit „+ Prüfung“ ---------- */
+.item.split { cursor: default; padding-right: 10px; }
+.item-link { text-decoration: none; color: inherit; gap: 12px; align-self: stretch; }
+.btn.sm { min-height: 40px; padding: 0 12px; font-size: 14px; flex: none; }
