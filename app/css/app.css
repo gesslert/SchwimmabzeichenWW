@@ -13,8 +13,23 @@
   --radius: 12px;
   color-scheme: light dark;
 }
+/* Dunkles Design: folgt dem System, außer in den Einstellungen ist „Hell“ oder „Dunkel“ fest gewählt */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  --bg: #121519;
+  --card: #1d2228;
+  --text: #e8ecef;
+  --muted: #9aa4ae;
+  --line: #313840;
+  --ok: #4cc97f;
+  --ok-bg: #173323;
+  --bad: #ff7676;
+  --bad-bg: #3a1c1c;
+  --accent: #5fb4ef;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #121519;
     --card: #1d2228;
     --text: #e8ecef;

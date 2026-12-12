@@ -477,8 +477,23 @@ function viewDiscipline(ex, b, d) {
   return { title: `${idx + 1}. ${d.label}`, back: `#/exam/${ex.id}`, html };
 }
 
+const THEME_KEY = 'abnahme-theme';
+function getTheme() {
+  const t = document.documentElement.dataset.theme;
+  return t === 'light' || t === 'dark' ? t : 'system';
+}
+function applyTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+}
+
 function viewSettings() {
-  const html = `<div class="card">
+  const theme = getTheme();
+  const themeBtn = (v, label) => `<button class="${theme === v ? 'active' : ''}" data-act="theme" data-mode="${v}">${label}</button>`;
+  const html = `<div class="section-title" style="margin-top:0">Darstellung</div>
+  <div class="tabs">${themeBtn('system', 'System')}${themeBtn('light', '☀️ Hell')}${themeBtn('dark', '🌙 Dunkel')}</div>
+  <div class="section-title">Prüfer:in</div>
+  <div class="card">
     <label class="field"><span>Mein Name als Prüfer:in</span>
       <input type="text" value="${esc(db.settings.examiner)}" data-change="examiner" placeholder="z.B. M. Muster"></label>
     <label class="field"><span>Lehrscheinnummer</span>
@@ -678,6 +693,11 @@ const ACTIONS = {
     location.hash = '#/';
   },
   tab(d) { examTab = d.tab; render(); },
+  theme(d) {
+    try { if (d.mode === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, d.mode); } catch (e) { /* nur für diese Sitzung */ }
+    applyTheme(d.mode);
+    render();
+  },
   pickBadge(d, el) {
     document.getElementById('f_badge').value = d.badge;
     document.querySelectorAll('.badge-tile').forEach((t) => t.classList.toggle('active', t === el));
