@@ -1,5 +1,6 @@
 // Katalog der Abzeichen, abgeleitet aus den Prüfungs- und Gebührenlisten im Ordner "Prüfungslisten".
 // limit: Zeitvorgabe in Sekunden (Stoppuhr prüft automatisch). recordTime: Zeit wird in der Liste eingetragen.
+// dist: Strecke in Metern (über 50 m zeigt die Stoppuhr einen Bahnenzähler statt „Ziel“).
 // group: Teilabzeichen auf derselben Karte (Seepferdchen + Bronze).
 
 const BADGES = [
@@ -16,7 +17,7 @@ const BADGES = [
         text: 'Sprung vom Beckenrand, anschließend 25 m Schwimmen in Bauch- oder Rückenlage (Grobform, während des Schwimmens in Bauchlage erkennbar ins Wasser ausatmen).' },
       { id: 's2', group: 'seepferdchen', label: 'Gegenstand heraufholen',
         text: 'Heraufholen eines Gegenstandes mit den Händen aus schultertiefem Wasser (Tiefe bezogen auf den Prüfling).' },
-      { id: 'b1', group: 'bronze', label: 'Kopfsprung + 200 m in 15 Min.', limit: 15 * 60,
+      { id: 'b1', group: 'bronze', label: 'Kopfsprung + 200 m in 15 Min.', limit: 15 * 60, dist: 200,
         text: 'Sprung kopfwärts vom Beckenrand und mind. 200 m Schwimmen in 15 Minuten (150 m in Bauch- oder Rückenlage in erkennbarer Schwimmart, 50 m andere Körperlage, Wechsel ohne Festhalten).' },
       { id: 'b2', group: 'bronze', label: '1× Tieftauchen 2 m',
         text: 'Einmal ca. 2 m Tieftauchen von der Wasseroberfläche mit Heraufholen eines kleinen Gegenstandes.' },
@@ -34,7 +35,7 @@ const BADGES = [
     color: '#8a8f96',
     title: 'Deutscher Schwimmpass – Prüfungs- und Gebührenkarte',
     disciplines: [
-      { id: '1', label: 'Kopfsprung + 400 m in 20 Min.', limit: 20 * 60,
+      { id: '1', label: 'Kopfsprung + 400 m in 20 Min.', limit: 20 * 60, dist: 400,
         text: 'Sprung kopfwärts vom Beckenrand und mind. 400 m Schwimmen in 20 Minuten (300 m in Bauch- oder Rückenlage in erkennbarer Schwimmart, 100 m andere Körperlage, Wechsel ohne Festhalten).' },
       { id: '2', label: '2× Tieftauchen 2 m',
         text: 'Zweimal ca. 2 m Tieftauchen von der Wasseroberfläche mit Heraufholen eines Gegenstandes.' },
@@ -54,7 +55,7 @@ const BADGES = [
     color: '#c9a227',
     title: 'Deutscher Schwimmpass – Prüfungs- und Gebührenkarte',
     disciplines: [
-      { id: '1', label: 'Kopfsprung + 800 m in 30 Min.', limit: 30 * 60,
+      { id: '1', label: 'Kopfsprung + 800 m in 30 Min.', limit: 30 * 60, dist: 800,
         text: 'Sprung kopfwärts vom Beckenrand und mind. 800 m Schwimmen in 30 Minuten (650 m in Bauch- oder Rückenlage in erkennbarer Schwimmart, 150 m andere Körperlage, Wechsel ohne Festhalten).' },
       { id: '2', label: 'Startsprung + 25 m Kraul',
         text: 'Startsprung und 25 m Kraulschwimmen.' },
@@ -83,9 +84,9 @@ const BADGES = [
     title: 'Deutsches Rettungsschwimmabzeichen',
     minAge: 12,
     disciplines: [
-      { id: '1', label: '200 m in 10 Min.', limit: 10 * 60,
+      { id: '1', label: '200 m in 10 Min.', limit: 10 * 60, dist: 200,
         text: '200 m Schwimmen in max. 10 Min. (100 m in Bauchlage, 100 m in Rückenlage mit Grätschschwung ohne Armtätigkeit).' },
-      { id: '2', label: '100 m Kleiderschwimmen in 4 Min.', limit: 4 * 60,
+      { id: '2', label: '100 m Kleiderschwimmen in 4 Min.', limit: 4 * 60, dist: 100,
         text: '100 m Kleiderschwimmen in max. 4 Min., anschließend im Wasser entkleiden.' },
       { id: '3', label: '3 Sprünge aus 1 m',
         text: '3 verschiedene Sprünge aus 1 m Höhe (z.B. Abrenner, Kopf-, Paket-, Start- oder Fußsprung).' },
@@ -118,9 +119,9 @@ const BADGES = [
     title: 'Deutsches Rettungsschwimmabzeichen',
     minAge: 14,
     disciplines: [
-      { id: '1', label: '400 m in 15 Min.', limit: 15 * 60,
+      { id: '1', label: '400 m in 15 Min.', limit: 15 * 60, dist: 400,
         text: '400 m Schwimmen in max. 15 Min. (50 m Kraul, 150 m Brust, 200 m Rücken mit Grätschschwung ohne Armtätigkeit).' },
-      { id: '2', label: '300 m Kleiderschwimmen in 12 Min.', limit: 12 * 60,
+      { id: '2', label: '300 m Kleiderschwimmen in 12 Min.', limit: 12 * 60, dist: 300,
         text: '300 m Kleiderschwimmen in max. 12 Min., anschließend im Wasser entkleiden.' },
       { id: '3', label: 'Sprung aus 3 m',
         text: 'Sprung aus 3 m Höhe.' },
@@ -153,11 +154,11 @@ const BADGES = [
     title: 'Deutsches Rettungsschwimmabzeichen',
     minAge: 16,
     disciplines: [
-      { id: '1', label: '300 m Flossen in 6 Min.', limit: 6 * 60,
+      { id: '1', label: '300 m Flossen in 6 Min.', limit: 6 * 60, dist: 300,
         text: '300 m Flossenschwimmen in max. 6 Min.: 250 m in Bauch- oder Seitenlage, dann 50 m Schleppen einer/eines bekleideten Partnerin/Partners im Kopf- oder Achselschleppgriff.' },
-      { id: '2', label: '300 m Kleiderschwimmen in 9 Min.', limit: 9 * 60,
+      { id: '2', label: '300 m Kleiderschwimmen in 9 Min.', limit: 9 * 60, dist: 300,
         text: '300 m Kleiderschwimmen in max. 9 Min., anschließend im Wasser entkleiden.' },
-      { id: '3', label: '100 m in 1:40', limit: 100,
+      { id: '3', label: '100 m in 1:40', limit: 100, dist: 100,
         text: '100 m Schwimmen in max. 1:40 Min.' },
       { id: '4', label: '30 m Streckentauchen (8/10 Ringe)',
         text: '30 m Streckentauchen, dabei mind. 8 von 10 kleinen Ringen oder Tellern aufsammeln (verteilt auf 20 m in einer max. 2 m breiten Gasse).' },

@@ -462,11 +462,24 @@ function viewCandidate(ex, b, c) {
   return { title: fullName(c), back: `#/exam/${ex.id}`, html };
 }
 
+/* ---------- Bahnenzähler (Disziplinen über 50 m) ---------- */
+function laneLen() { return db.settings.lane || 25; }
+function lapsNeeded(d) { return d.limit && d.dist > 50 ? Math.ceil(d.dist / laneLen()) : 0; }
+function lapCounter(ex, c, d, laps) {
+  const n = (sw && sw.laps && sw.laps[c.id]) || 0;
+  const data = `data-exam="${ex.id}" data-cand="${c.id}" data-disc="${d.id}"`;
+  return `<div class="lap-counter">
+    ${n ? `<button class="lap-undo" data-act="lapUndo" ${data} aria-label="Bahn zurücknehmen">−</button>` : ''}
+    <button class="finish-btn lap-btn" data-act="lap" ${data}>
+      <span class="lap-count">${n}/${laps}</span><span class="lap-plus">${n === laps - 1 ? 'Ziel' : '+ Bahn'}</span></button></div>`;
+}
+
 function viewDiscipline(ex, b, d) {
   const idx = b.disciplines.indexOf(d);
   const prev = b.disciplines[idx - 1], next = b.disciplines[idx + 1];
   const mine = sw && sw.examId === ex.id && sw.discId === d.id;
   const running = mine && !sw.stoppedAt;
+  const laps = lapsNeeded(d);
 
   let html = `<div class="card"><div class="small muted">${d.group ? esc(b.groups[d.group]) + ' · ' : ''}Disziplin ${idx + 1} von ${b.disciplines.length}</div>
     <div class="desc" style="margin-top:4px">${esc(d.text)}</div></div>`;
@@ -482,7 +495,9 @@ function viewDiscipline(ex, b, d) {
       <div class="sw-limit">Zeitvorgabe: max. ${fmtTime(d.limit, false)} Min.</div>
       ${other ? `<div class="warn">Eine andere Stoppuhr läuft noch – Start beendet sie.</div>` : ''}
       <div class="row">${buttons}</div>
-      <p class="small muted" style="margin-bottom:0">Gemeinsamer Start: bei jedem Prüfling auf <b>Ziel</b> tippen, sobald er anschlägt. Zeit ≤ Vorgabe wird automatisch abgehakt.</p>
+      <p class="small muted" style="margin-bottom:0">${laps
+        ? `Gemeinsamer Start: bei jedem Prüfling nach jeder Bahn auf <b>+ Bahn</b> tippen (${laps} × ${laneLen()} m = ${laps * laneLen()} m). Nach der letzten Bahn wird die Zeit automatisch genommen. Bahnlänge in den <a href="#/settings">Einstellungen</a>.`
+        : 'Gemeinsamer Start: bei jedem Prüfling auf <b>Ziel</b> tippen, sobald er anschlägt.'} Zeit ≤ Vorgabe wird automatisch abgehakt.</p>
     </div>`;
   }
 
@@ -496,7 +511,7 @@ function viewDiscipline(ex, b, d) {
         ${checkBtn(ex, c, d)}
         <div class="grow"><div class="title">${esc(c.name)}${c.vorname ? ', ' + esc(c.vorname) : ''}</div>
           <div class="sub">${resultLine(r, d)}</div></div>
-        ${running && !finished ? `<button class="finish-btn" data-act="finish" data-exam="${ex.id}" data-cand="${c.id}" data-disc="${d.id}">Ziel</button>` : ''}
+        ${running && !finished ? (laps ? lapCounter(ex, c, d, laps) : `<button class="finish-btn" data-act="finish" data-exam="${ex.id}" data-cand="${c.id}" data-disc="${d.id}">Ziel</button>`) : ''}
       </div>`;
     }).join('')}</div>`;
     html += `<button class="btn block" style="margin-top:12px" data-act="allOk" data-exam="${ex.id}" data-disc="${d.id}">Alle offenen abhaken</button>`;
@@ -531,6 +546,13 @@ function viewSettings() {
     <label class="field"><span>Lehrscheinnummer</span>
       <input type="text" value="${esc(db.settings.license)}" data-change="license" placeholder="z.B. RS-12345"></label>
     <p class="small muted">Name und Lehrscheinnummer werden bei jeder abgehakten Disziplin gespeichert und erscheinen in der Liste in der Spalte „Prüfer“.</p>
+  </div>
+  <div class="section-title">Bahnenzähler</div>
+  <div class="card">
+    <label class="field"><span>Gezählte Distanz pro Bahn (m)</span>
+      <input type="number" inputmode="numeric" min="5" max="100" step="5" value="${laneLen()}" data-change="lane"></label>
+    <p class="small muted" style="margin-bottom:0">Bei Disziplinen über 50 m mit Zeitvorgabe zählst du statt „Ziel“ die Bahnen jedes Prüflings. Nach der letzten Bahn wird die Zeit automatisch genommen.
+      Beispiel: 25 im 25-m-Becken, 50 wenn du nur jede zweite Wende (hin und zurück) zählst.</p>
   </div>
   <div class="section-title">Datensicherung</div>
   <div class="card">
@@ -791,7 +813,7 @@ const ACTIONS = {
 
   swStart(d) {
     stopTimer();
-    sw = { examId: d.exam, discId: d.disc, start: Date.now(), stoppedAt: null, finished: [] };
+    sw = { examId: d.exam, discId: d.disc, start: Date.now(), stoppedAt: null, finished: [], laps: {} };
     swTimer = setInterval(updateStopwatchDisplay, 100);
     keepAwake(true);
     buzz();
@@ -806,6 +828,20 @@ const ACTIONS = {
   swReset() {
     stopTimer();
     sw = null;
+    render();
+  },
+  lap(d) {
+    if (!sw || sw.stoppedAt || sw.finished.includes(d.cand)) return;
+    const ex = getExam(d.exam), disc = getDisc(badgeById(ex.badgeId), d.disc);
+    const n = (sw.laps[d.cand] || 0) + 1;
+    sw.laps[d.cand] = n;
+    if (n >= lapsNeeded(disc)) { ACTIONS.finish(d); return; }
+    buzz();
+    render();
+  },
+  lapUndo(d) {
+    if (!sw || sw.stoppedAt || !sw.laps[d.cand]) return;
+    sw.laps[d.cand]--;
     render();
   },
   finish(d) {
@@ -862,6 +898,13 @@ function newCand(name, vorname, birth) {
 const CHANGES = {
   examiner(d, el) { db.settings.examiner = el.value.trim(); saveDb(); toast('Gespeichert'); },
   license(d, el) { db.settings.license = el.value.trim(); saveDb(); toast('Gespeichert'); },
+  lane(d, el) {
+    const v = Math.round(Number(el.value));
+    if (!(v >= 5 && v <= 100)) { toast('Bitte eine Distanz zwischen 5 und 100 m eingeben.'); el.value = laneLen(); return; }
+    db.settings.lane = v;
+    saveDb();
+    toast(`Gespeichert: ${v} m pro Bahn`);
+  },
   cand(d, el) {
     const c = getCand(getExam(d.exam), d.cand);
     c[d.field] = el.value.trim();
